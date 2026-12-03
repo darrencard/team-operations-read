@@ -29,12 +29,12 @@ class Versions(unittest.TestCase):
         project = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]["version"]
         skill = re.search(r'version: "([^"]+)"', (SKILL / "SKILL.md").read_text(encoding="utf-8")).group(1)
         sample = json.loads((ROOT / "examples/acme/team-operations-read.json").read_text(encoding="utf-8"))["version"]
-        self.assertEqual({plugin["version"], project, skill, VERSION, sample}, {"0.3.4"})
+        self.assertEqual({plugin["version"], project, skill, VERSION, sample}, {"0.3.5"})
         self.assertEqual(plugin["name"], "team-operations-read")
 
     def test_changelog_has_a_dated_entry(self):
         text = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
-        self.assertEqual(re.search(r"^## (.+)$", text, re.M).group(1), "0.3.4, 2026-11-27")
+        self.assertEqual(re.search(r"^## (.+)$", text, re.M).group(1), "0.3.5, 2026-12-03")
 
     def test_skill_frontmatter(self):
         text = (SKILL / "SKILL.md").read_text(encoding="utf-8")
@@ -81,9 +81,20 @@ class Vendored(unittest.TestCase):
         digest = hashlib.sha256((SKILL / "scripts/vendor/svgkit.py").read_bytes()).hexdigest()
         self.assertEqual(digest, "ceb6a0b094d4d5291f22d62ed6d9f528f955ec4599478306a0c2187152febf6d")
 
-    def test_brief_parser_is_the_canonical_one(self):
-        digest = hashlib.sha256((SKILL / "scripts/vendor/landing_brief.py").read_bytes()).hexdigest()
-        self.assertTrue(digest.startswith("2d13573543c74ebe"))
+    def test_engine_matches_its_landing_engine_pin(self):
+        # Every skill in the loop pins the same engine; here only the Linear reader uses it, for its brief parser.
+        pin = json.loads((SKILL / "VENDORED.json").read_text(encoding="utf-8"))["landing-engine"]
+        self.assertRegex(pin["commit"], r"^[0-9a-f]{40}$")
+        on_disk = {f"scripts/landing_engine/{p.name}" for p in (SKILL / "scripts/landing_engine").glob("*.py")}
+        self.assertEqual(set(pin["files"]), on_disk, "run landing-engine tools/sync.py")
+        for rel, info in pin["files"].items():
+            self.assertEqual(hashlib.sha256((SKILL / rel).read_bytes()).hexdigest(), info["sha256"], f"{rel} changed; never edit it here")
+        self.assertFalse((SKILL / "scripts/vendor/landing_brief.py").exists(), "landing-engine's parser replaces vendor/landing_brief.py")
+
+    def test_the_linear_reader_uses_the_engine_parser(self):
+        import vendored
+
+        self.assertEqual(vendored.load("from_linear").landing_brief.__name__, "landing_engine.brief")
 
 
 class Readme(unittest.TestCase):

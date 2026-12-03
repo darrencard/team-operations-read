@@ -4,7 +4,7 @@ description: Scores how a product team works against Dacard's Team Operations fr
 license: MIT. See LICENSE in the repository root.
 metadata:
   author: Dacard
-  version: "0.3.4"
+  version: "0.3.5"
 ---
 
 # Team Operations read
